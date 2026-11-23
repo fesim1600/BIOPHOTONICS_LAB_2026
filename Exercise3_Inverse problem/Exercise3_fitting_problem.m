@@ -15,9 +15,8 @@
 %    - Run the fit and calculate the ChiSquare using the fitted mua and
 %    musp. 
 %    - compare it to the one calcualated above. What do you observe?
-
-clear
-close all
+clearvars;
+close all;
 %% define parameters
 n = 1.4;    % refractive index of the medium
 dt = 5;     % time step [ps]
@@ -47,20 +46,40 @@ musp0 = 15;     % [cm-1] reduced scattering coefficient
 %% plot data vs initial guess
 ymodel = TDSemiInfinite_EBC_normalized(SourcePos,DetPos,n,mua0,musp0,t);
 
+figure(1),subplot(1,2,1),semilogy(t,ydata,t,ymodel),
+ylim([1e-4 1e-1]),xlabel('time (ps)'),
+ylabel('[arb. units]'),grid,title('Initial guess')
+
 % Define the fitting function
+fitFunc = @(params, t) TDSemiInfinite_EBC_normalized(SourcePos, DetPos, n, params(1), params(2), t);
 
 % Initial guess for the parameters [mua, musp]
+initialParams = [mua0, musp0];
 
 % Set options for lsqcurvefit
 options = optimoptions('lsqcurvefit', 'Display', 'iter-detailed', 'PlotFcns', @optimplotfval);
-
+% options.FunctionTolerance = 1e-6;
 % Perform the curve fitting
+[fittedParams, chi2] = lsqcurvefit(fitFunc, initialParams, t, ydata, [], [], options);
 
 % Extract fitted parameters
-
+mua_fit = fittedParams(1);
+musp_fit = fittedParams(2);
 %% diplay fitted parameters results
+fprintf('Fitted Parameters:\n');
+fprintf('  mua: \t%.3f cm^-1\n', mua_fit);
+fprintf('  musp: %.3f cm^-1\n', musp_fit);
+
 % Generate model with fitted parameters
-
+ymodel_fit = fitFunc(fittedParams, t);
 % Plot the fitted model against the data
+figure(1), subplot(1,2,2),semilogy(t, ydata,t, ymodel_fit),grid
+ylim([1e-4 1e-1]), xlabel('time (ps)'),
+ylabel('[arb. units]'),
+legend('Data', 'Fitted Model'),title('Fitted model')
 
-%% Chi2 calculation
+fprintf('Chi2 with fitted parameters : %.3e\n', chi2);
+
+ymodel_true = TDSemiInfinite_EBC_normalized(SourcePos, DetPos, n, 0.1, 10, t);
+chi2_true = sum((ydata - ymodel_true).^2);
+fprintf('Chi2 with exact MC parameters : %.3e\n', chi2_true);
